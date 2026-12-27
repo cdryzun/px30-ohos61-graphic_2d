@@ -1,0 +1,204 @@
+/*
+* Copyright (c) 2022-2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "rsrenderserviceconnection00A_fuzzer.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <unistd.h>
+#include <climits>
+#include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
+#include <unordered_map>
+#include <fuzzer/FuzzedDataProvider.h>
+
+#include "pipeline/main_thread/rs_main_thread.h"
+#include "render_server/transaction/rs_client_to_service_connection.h"
+#include "platform/ohos/rs_irender_service.h"
+#include "render_server/transaction/zidl/rs_client_to_service_connection_stub.h"
+#include "transaction/rs_transaction_proxy.h"
+#include "message_parcel.h"
+#include "securec.h"
+#include <iservice_registry.h>
+#include <system_ability_definition.h>
+
+namespace OHOS {
+namespace Rosen {
+
+int32_t g_pid;
+sptr<OHOS::Rosen::RSScreenManager> screenManagerPtr_ = nullptr;
+RSMainThread* mainThread_ = RSMainThread::Instance();
+sptr<RSClientToServiceConnectionStub> toServiceConnectionStub_ = nullptr;
+namespace {
+const uint8_t DO_GET_MEMORY_GRAPHIC = 0;
+const uint8_t DO_GET_MEMORY_GRAPHICS = 1;
+const uint8_t DO_GET_TOTAL_APP_MEM_SIZE = 2;
+const uint8_t DO_SET_WINDOW_EXPECTED_REFRESHRATE = 3;
+const uint8_t TARGET_SIZE = 4;
+
+const uint8_t* DATA = nullptr;
+size_t g_size = 0;
+size_t g_pos;
+
+template<class T>
+T GetData()
+{
+    T object {};
+    size_t objectSize = sizeof(object);
+    if (DATA == nullptr || objectSize > g_size - g_pos) {
+        return object;
+    }
+    errno_t ret = memcpy_s(&object, objectSize, DATA + g_pos, objectSize);
+    if (ret != EOK) {
+        return {};
+    }
+    g_pos += objectSize;
+    return object;
+}
+
+template<>
+std::string GetData()
+{
+    size_t objectSize = GetData<uint8_t>();
+    std::string object(objectSize, '\0');
+    if (DATA == nullptr || objectSize > g_size - g_pos) {
+        return object;
+    }
+    object.assign(reinterpret_cast<const char*>(DATA + g_pos), objectSize);
+    g_pos += objectSize;
+    return object;
+}
+
+bool Init(const uint8_t* data, size_t size)
+{
+    if (data == nullptr) {
+        return false;
+    }
+
+    DATA = data;
+    g_size = size;
+    g_pos = 0;
+    return true;
+}
+} // namespace
+
+void DoGetMemoryGraphic()
+{
+    uint32_t code = static_cast<uint32_t>(RSIRenderServiceConnectionInterfaceCode::GET_MEMORY_GRAPHIC);
+
+    MessageOption option;
+    MessageParcel dataParcel;
+    MessageParcel replyParcel;
+    int32_t pid = GetData<int32_t>();
+    dataParcel.WriteInterfaceToken(RSIClientToServiceConnection::GetDescriptor());
+    dataParcel.WriteInt32(pid);
+    toServiceConnectionStub_->OnRemoteRequest(code, dataParcel, replyParcel, option);
+}
+
+void DoGetMemoryGraphics()
+{
+    MessageParcel dataP;
+    MessageParcel reply;
+    MessageOption option;
+    if (!dataP.WriteInterfaceToken(RSIClientToServiceConnection::GetDescriptor())) {
+        return;
+    }
+    option.SetFlags(MessageOption::TF_SYNC);
+    uint32_t code = static_cast<uint32_t>(RSIRenderServiceConnectionInterfaceCode::GET_MEMORY_GRAPHICS);
+    toServiceConnectionStub_->OnRemoteRequest(code, dataP, reply, option);
+}
+
+void DoGetTotalAppMemSize()
+{
+    MessageParcel dataP;
+    MessageParcel reply;
+    MessageOption option;
+    if (!dataP.WriteInterfaceToken(RSIClientToServiceConnection::GetDescriptor())) {
+        return;
+    }
+    option.SetFlags(MessageOption::TF_SYNC);
+    uint32_t code = static_cast<uint32_t>(RSIRenderServiceConnectionInterfaceCode::GET_TOTAL_APP_MEM_SIZE);
+    toServiceConnectionStub_->OnRemoteRequest(code, dataP, reply, option);
+}
+
+void DoSetWindowExpectedRefreshRate()
+{
+    std::unordered_map<uint64_t, EventInfo> eventInfos;
+    uint64_t winId = GetData<uint64_t>();
+    EventInfo eventInfo;
+    eventInfo.eventName = GetData<std::string>();
+    eventInfo.eventStatus = GetData<bool>();
+    eventInfo.minRefreshRate = GetData<uint32_t>();
+    eventInfo.maxRefreshRate = GetData<uint32_t>();
+    eventInfo.description = GetData<std::string>();
+    eventInfos[winId] = eventInfo;
+    toServiceConnectionStub_->SetWindowExpectedRefreshRate(eventInfos);
+    std::unordered_map<std::string, EventInfo> stringEventInfos;
+    std::string name = GetData<std::string>();
+    stringEventInfos[name] = eventInfo;
+    toServiceConnectionStub_->SetWindowExpectedRefreshRate(stringEventInfos);
+}
+} // namespace Rosen
+} // namespace OHOS
+
+/* Fuzzer envirement */
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::Rosen::g_pid = getpid();
+    OHOS::Rosen::screenManagerPtr_ = OHOS::Rosen::RSScreenManager::GetInstance();
+    OHOS::Rosen::mainThread_ = OHOS::Rosen::RSMainThread::Instance();
+    OHOS::Rosen::mainThread_->runner_ = OHOS::AppExecFwk::EventRunner::Create(true);
+    OHOS::Rosen::mainThread_->handler_ =
+        std::make_shared<OHOS::AppExecFwk::EventHandler>(OHOS::Rosen::mainThread_->runner_);
+    OHOS::sptr<OHOS::Rosen::RSIConnectionToken> token_ = new OHOS::IRemoteStub<OHOS::Rosen::RSIConnectionToken>();
+
+    OHOS::Rosen::DVSyncFeatureParam dvsyncParam;
+    auto generator = OHOS::Rosen::CreateVSyncGenerator();
+    auto appVSyncController = new OHOS::Rosen::VSyncController(generator, 0);
+    OHOS::sptr<OHOS::Rosen::VSyncDistributor> appVSyncDistributor_ =
+        new OHOS::Rosen::VSyncDistributor(appVSyncController, "app", dvsyncParam);
+    OHOS::Rosen::toServiceConnectionStub_ =
+        new OHOS::Rosen::RSClientToServiceConnection(OHOS::Rosen::g_pid, nullptr, OHOS::Rosen::mainThread_,
+            OHOS::Rosen::screenManagerPtr_, token_->AsObject(), appVSyncDistributor_);
+    return 0;
+}
+
+/* Fuzzer entry point */
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
+{
+    if (!OHOS::Rosen::Init(data, size)) {
+        return -1;
+    }
+    /* Run your code on data */
+    uint8_t tarPos = OHOS::Rosen::GetData<uint8_t>() % OHOS::Rosen::TARGET_SIZE;
+    switch (tarPos) {
+        case OHOS::Rosen::DO_GET_MEMORY_GRAPHIC:
+            OHOS::Rosen::DoGetMemoryGraphic();
+            break;
+        case OHOS::Rosen::DO_GET_MEMORY_GRAPHICS:
+            OHOS::Rosen::DoGetMemoryGraphics();
+            break;
+        case OHOS::Rosen::DO_GET_TOTAL_APP_MEM_SIZE:
+            OHOS::Rosen::DoGetTotalAppMemSize();
+            break;
+        case OHOS::Rosen::DO_SET_WINDOW_EXPECTED_REFRESHRATE:
+            OHOS::Rosen::DoSetWindowExpectedRefreshRate();
+            break;
+        default:
+            return -1;
+    }
+    return 0;
+}
