@@ -1823,7 +1823,8 @@ bool RSSystemProperties::GetReleaseImageOneByOneFlag()
 
 bool RSSystemProperties::IsCpuRenderEnabled()
 {
-    static bool enabled = system::GetBoolParameter("const.product.cpu_render", false);
+    static bool enabled = system::GetBoolParameter("const.product.cpu_render", false) ||
+        system::GetBoolParameter("persist.graphic.force_cpu", false);
     return enabled;
 }
 
