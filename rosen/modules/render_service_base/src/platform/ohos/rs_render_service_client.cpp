@@ -175,6 +175,9 @@ std::shared_ptr<RSSurface> RSRenderServiceClient::CreateNodeAndSurface(const RSS
 
 std::shared_ptr<RSSurface> RSRenderServiceClient::CreateRSSurface(const sptr<Surface> &surface)
 {
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return std::make_shared<RSSurfaceOhosRaster>(surface);
+    }
 #if defined (RS_ENABLE_VK)
     if (RSSystemProperties::IsUseVulkan()) {
         return std::make_shared<RSSurfaceOhosVulkan>(surface); // GPU render

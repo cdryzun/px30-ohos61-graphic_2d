@@ -333,6 +333,7 @@ public:
 
     static bool GetTransactionTerminateEnabled();
     static bool GetTextBlobAsPixelMap();
+    static bool IsCpuRenderEnabled();
     static inline GpuApiType GetGpuApiType()
     {
         return RSSystemProperties::systemGpuApiType_;

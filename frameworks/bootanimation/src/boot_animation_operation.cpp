@@ -213,6 +213,10 @@ bool BootAnimationOperation::InitRsSurface()
         return initState;
     }
 
+    if (Rosen::RSSystemProperties::IsCpuRenderEnabled()) {
+        LOGI("InitRsSurface: CPU raster mode enabled, skip GPU context init");
+        return true;
+    }
 #if defined(ACE_ENABLE_GL) || defined(ACE_ENABLE_VK)
     auto gpuApiType = Rosen::RSSystemProperties::GetGpuApiType();
     LOGI("Init render context start: gpuApiType=%{public}d", gpuApiType);

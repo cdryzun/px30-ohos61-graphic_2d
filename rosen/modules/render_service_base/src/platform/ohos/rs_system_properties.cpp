@@ -1820,5 +1820,12 @@ bool RSSystemProperties::GetReleaseImageOneByOneFlag()
     const char *enable = CachedParameterGetChanged(g_Handle, &changed);
     return ConvertToInt(enable, 1) != 0;
 }
+
+bool RSSystemProperties::IsCpuRenderEnabled()
+{
+    static bool enabled = system::GetBoolParameter("const.product.cpu_render", false);
+    return enabled;
+}
+
 } // namespace Rosen
 } // namespace OHOS

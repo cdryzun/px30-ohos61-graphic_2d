@@ -220,8 +220,11 @@ void MemoryManager::DumpMem(std::unordered_set<std::u16string>& argSets, std::st
     if (pid != 0) {
         RSUniRenderThread::Instance().PostSyncTask([&log, pid] {
             RS_TRACE_NAME_FMT("Dumping memory of pid[%d]", pid);
-            DumpPidMemory(log, pid,
-                RSUniRenderThread::Instance().GetRenderEngine()->GetRenderContext()->GetDrGPUContext());
+            auto renderEngine = RSUniRenderThread::Instance().GetRenderEngine();
+            auto renderCtx = renderEngine ? renderEngine->GetRenderContext() : nullptr;
+            if (renderCtx) {
+                DumpPidMemory(log, pid, renderCtx->GetDrGPUContext());
+            }
         });
     } else {
         DumpMemoryUsage(log, type, isLite);
@@ -1199,8 +1202,9 @@ void MemoryManager::DumpExitPidMem(std::string& log, int pid)
 
     size_t allGpuSize = 0;
     RSUniRenderThread::Instance().PostSyncTask([&allGpuSize, pid] {
-        MemoryGraphic mem = CountPidMemory(pid,
-            RSUniRenderThread::Instance().GetRenderEngine()->GetRenderContext()->GetDrGPUContext());
+        auto renderEngine = RSUniRenderThread::Instance().GetRenderEngine();
+        auto renderCtx = renderEngine ? renderEngine->GetRenderContext() : nullptr;
+        MemoryGraphic mem = renderCtx ? CountPidMemory(pid, renderCtx->GetDrGPUContext()) : MemoryGraphic();
         allGpuSize += static_cast<size_t>(mem.GetGpuMemorySize());
     });
     dfxlog.AppendFormat("allGpuSize: %zu \n", allGpuSize);

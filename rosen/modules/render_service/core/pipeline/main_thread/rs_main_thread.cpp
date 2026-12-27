@@ -687,10 +687,10 @@ void RSMainThread::Init(const std::shared_ptr<AppExecFwk::EventRunner>& runner,
     });
 #ifdef RS_ENABLE_GL
     /* move to render thread ? */
-    if (RSSystemProperties::GetGpuApiType() == GpuApiType::OPENGL) {
+    if (!RSSystemProperties::IsCpuRenderEnabled() && RSSystemProperties::GetGpuApiType() == GpuApiType::OPENGL) {
         int cacheLimitsTimes = 3;
-        auto gpuContext = isUniRender_? GetRenderEngine()->GetRenderContext()->GetDrGPUContext() :
-            renderEngine_->GetRenderContext()->GetDrGPUContext();
+        auto renderCtx = isUniRender_ ? GetRenderEngine()->GetRenderContext() : renderEngine_->GetRenderContext();
+        auto gpuContext = renderCtx ? renderCtx->GetDrGPUContext() : nullptr;
         if (gpuContext == nullptr) {
             RS_LOGE("Init gpuContext is nullptr!");
             return;
@@ -774,7 +774,9 @@ void RSMainThread::Init(const std::shared_ptr<AppExecFwk::EventRunner>& runner,
     RSColorTemperature::Get().RegisterRefresh(std::move(refreshFunc));
 #ifdef RS_ENABLE_GPU
     MemoryManager::InitMemoryLimit();
-    MemoryManager::SetGpuMemoryLimit(GetRenderEngine()->GetRenderContext()->GetDrGPUContext());
+    if (!RSSystemProperties::IsCpuRenderEnabled() && GetRenderEngine() && GetRenderEngine()->GetRenderContext()) {
+        MemoryManager::SetGpuMemoryLimit(GetRenderEngine()->GetRenderContext()->GetDrGPUContext());
+    }
 #endif
     RSSystemProperties::WatchSystemProperty(ENABLE_DEBUG_FMT_TRACE, OnFmtTraceSwitchCallback, nullptr);
     RSRenderNodeGC::Instance().SetImageReleaseFunc([this]() {
@@ -845,8 +847,11 @@ void RSMainThread::NotifyUnmarshalTask(int64_t uiTimestamp)
 void RSMainThread::UpdateGpuContextCacheSize()
 {
 #ifdef RS_ENABLE_GPU
-    auto gpuContext = isUniRender_? GetRenderEngine()->GetRenderContext()->GetDrGPUContext() :
-        renderEngine_->GetRenderContext()->GetDrGPUContext();
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return;
+    }
+    auto renderCtx = isUniRender_ ? GetRenderEngine()->GetRenderContext() : renderEngine_->GetRenderContext();
+    auto gpuContext = renderCtx ? renderCtx->GetDrGPUContext() : nullptr;
     if (gpuContext == nullptr) {
         RS_LOGE("UpdateGpuContextCacheSize gpuContext is nullptr!");
         return;
@@ -1937,7 +1942,9 @@ void RSMainThread::ClearMemoryCache(ClearMemoryMoment moment, bool deeply, pid_t
     this->exitedPidSet_.emplace(pid);
     auto task =
         [this, moment, deeply, isDeeplyRelGpuResEnable]() {
-            auto grContext = GetRenderEngine()->GetRenderContext()->GetDrGPUContext();
+            auto renderEngine = GetRenderEngine();
+            auto renderCtx = renderEngine ? renderEngine->GetRenderContext() : nullptr;
+            auto grContext = renderCtx ? renderCtx->GetDrGPUContext() : nullptr;
             if (!grContext) {
                 return;
             }
@@ -4065,6 +4072,9 @@ bool RSMainThread::IsResidentProcess(pid_t pid) const
 void RSMainThread::CountMem(int pid, MemoryGraphic& mem)
 {
 #if defined(RS_ENABLE_GL) || defined(RS_ENABLE_VK)
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return;
+    }
     RSUniRenderThread::Instance().PostSyncTask([&mem, pid] {
         RS_TRACE_NAME_FMT("Counting memory of pid[%d]", pid);
         mem = MemoryManager::CountPidMemory(pid,
@@ -4076,6 +4086,9 @@ void RSMainThread::CountMem(int pid, MemoryGraphic& mem)
 void RSMainThread::CountMem(std::vector<MemoryGraphic>& mems)
 {
 #if defined(RS_ENABLE_GL) || defined(RS_ENABLE_VK)
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return;
+    }
     if (!context_) {
         RS_LOGE("CountMem Context is nullptr");
         return;

@@ -123,6 +123,7 @@ RSBaseRenderEngine::~RSBaseRenderEngine() noexcept
 void RSBaseRenderEngine::Init()
 {
 #if (defined RS_ENABLE_GL) || (defined RS_ENABLE_VK)
+    if (!RSSystemProperties::IsCpuRenderEnabled()) {
     renderContext_ = RenderContext::Create();
     renderContext_->Init();
     if (RSUniRenderJudgement::IsUniRender()) {
@@ -151,9 +152,12 @@ void RSBaseRenderEngine::Init()
 #else
     renderContext_->SetUpGpuContext();
 #endif
+    }
 #endif // RS_ENABLE_GL || RS_ENABLE_VK
 #if (defined(RS_ENABLE_EGLIMAGE) && defined(RS_ENABLE_GPU)) || defined(RS_ENABLE_VK)
-    imageManager_ = RSImageManager::Create(renderContext_);
+    if (!RSSystemProperties::IsCpuRenderEnabled()) {
+        imageManager_ = RSImageManager::Create(renderContext_);
+    }
 #endif // RS_ENABLE_EGLIMAGE
 #ifdef USE_VIDEO_PROCESSING_ENGINE
     colorSpaceConverterDisplay_ = Media::VideoProcessingEngine::ColorSpaceConverterDisplay::Create();
@@ -173,6 +177,9 @@ void RSBaseRenderEngine::ResetCurrentContext()
 
 bool RSBaseRenderEngine::NeedForceCPU(const std::vector<RSLayerPtr>& layers)
 {
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return true;
+    }
     bool forceCPU = false;
     for (const auto& layer: layers) {
         if (layer == nullptr) {
@@ -274,7 +281,7 @@ std::unique_ptr<RSRenderFrame> RSBaseRenderEngine::RequestFrame(const sptr<Surfa
     std::shared_ptr<RSSurfaceOhos> rsSurface = nullptr;
 #if (defined RS_ENABLE_GL) && (defined RS_ENABLE_EGLIMAGE)
     if (RSSystemProperties::GetGpuApiType() == GpuApiType::OPENGL) {
-        if (forceCPU) {
+        if (forceCPU || RSSystemProperties::IsCpuRenderEnabled()) {
             rsSurface = std::make_shared<RSSurfaceOhosRaster>(targetSurface);
         } else {
             rsSurface = std::make_shared<RSSurfaceOhosGl>(targetSurface);
@@ -306,7 +313,7 @@ std::shared_ptr<RSSurfaceOhos> RSBaseRenderEngine::MakeRSSurface(const sptr<Surf
     std::shared_ptr<RSSurfaceOhos> rsSurface = nullptr;
 #if (defined RS_ENABLE_GL) && (defined RS_ENABLE_EGLIMAGE)
     if (RSSystemProperties::GetGpuApiType() == GpuApiType::OPENGL) {
-        if (forceCPU) {
+        if (forceCPU || RSSystemProperties::IsCpuRenderEnabled()) {
             rsSurface = std::make_shared<RSSurfaceOhosRaster>(targetSurface);
         } else {
             rsSurface = std::make_shared<RSSurfaceOhosGl>(targetSurface);

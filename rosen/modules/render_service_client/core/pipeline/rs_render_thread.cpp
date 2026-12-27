@@ -322,6 +322,9 @@ int32_t RSRenderThread::GetTid()
 void RSRenderThread::CreateAndInitRenderContextIfNeed()
 {
 #if (defined(RS_ENABLE_GL) || defined (RS_ENABLE_VK)) && !defined(ROSEN_PREVIEW)
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        return;
+    }
     if (renderContext_ == nullptr) {
         renderContext_ = RenderContext::Create();
         ROSEN_LOGD("Create RenderContext");

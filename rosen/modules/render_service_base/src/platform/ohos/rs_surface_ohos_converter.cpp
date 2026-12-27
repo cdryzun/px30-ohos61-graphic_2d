@@ -32,6 +32,10 @@ sptr<Surface> RSSurfaceConverter::ConvertToOhosSurface(std::shared_ptr<RSSurface
         ROSEN_LOGE("nullptr input");
         return nullptr;
     }
+    if (RSSystemProperties::IsCpuRenderEnabled()) {
+        auto derivedPtr = std::static_pointer_cast<RSSurfaceOhosRaster>(surface);
+        return derivedPtr->GetSurface();
+    }
 #if defined(RS_ENABLE_VK)
     if (RSSystemProperties::IsUseVulkan()) {
         auto derivedPtr = std::static_pointer_cast<RSSurfaceOhosVulkan>(surface); // gpu render

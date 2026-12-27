@@ -858,5 +858,11 @@ bool RSSystemProperties::GetReleaseImageOneByOneFlag()
 {
     return false;
 }
+
+bool RSSystemProperties::IsCpuRenderEnabled()
+{
+    return false;
+}
+
 } // namespace Rosen
 } // namespace OHOS

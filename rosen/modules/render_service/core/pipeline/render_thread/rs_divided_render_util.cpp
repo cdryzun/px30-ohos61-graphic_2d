@@ -18,6 +18,7 @@
 
 #include "common/rs_obj_abs_geometry.h"
 #include "platform/common/rs_log.h"
+#include "platform/common/rs_system_properties.h"
 #include "property/rs_properties_painter.h"
 #include "render/rs_drawing_filter.h"
 #include "render/rs_skia_filter.h"
@@ -29,7 +30,7 @@ BufferDrawParam RSDividedRenderUtil::CreateBufferDrawParam(
 {
     BufferDrawParam params;
 #ifdef RS_ENABLE_EGLIMAGE
-    params.useCPU = forceCPU;
+    params.useCPU = forceCPU || RSSystemProperties::IsCpuRenderEnabled();
 #else // RS_ENABLE_EGLIMAGE
     (void)(forceCPU); // unused param.
     params.useCPU = true;

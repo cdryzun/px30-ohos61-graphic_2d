@@ -864,5 +864,11 @@ bool RSSystemProperties::GetTransactionDataTraceEnabled()
 {
     return false;
 }
+
+bool RSSystemProperties::IsCpuRenderEnabled()
+{
+    return false;
+}
+
 } // namespace Rosen
 } // namespace OHOS
